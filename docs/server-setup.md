@@ -4,15 +4,34 @@
 
 Проект Ansible находится в каталоге `ansible/` репозитория
 [`devops-course-2026`](https://github.com/danydunaev/devops-course-2026). Управляющий узел — macOS
-с Ansible Core 2.16 или новее; управляемый узел — Ubuntu Server 24.04 amd64 с Host-only SSH на
-порту 22. В inventory указан адрес `192.168.56.101`; замените его на фактический адрес VM, если он
-отличается.
+с Ansible Core 2.16 или новее; управляемый узел — Ubuntu Server 24.04 ARM64 в Parallels с Host-only
+SSH на порту 22. Для этой VM в inventory указан адрес `10.37.129.3`.
+
+Методичка рассчитана на amd64. Для адаптации к Parallels на Apple Silicon роль `base` устанавливает
+`qemu-user-static` и `binfmt-support`, а роль `app` запрашивает платформу `linux/amd64` для образа
+GHCR. Это позволяет использовать тот же проверенный amd64-образ через эмуляцию; это отклонение от
+требования методички запускать VM с amd64.
+
+В Parallels Host-Only интерфейс VM — `enp0s6` (MAC `00:1c:42:47:99:ab`), подключённый через
+Netplan/DHCP к сети `10.37.129.0/24`. Он должен быть поднят до запуска Ansible. Интерфейс `enp0s5`
+использует сеть Shared и для управления не применяется.
+DHCP DNS-серверы этой VM не отвечали; для установки пакетов DNS временно переопределялся через
+`resolvectl` на обоих интерфейсах. Это runtime-настройка, не сохраняемая после перезагрузки:
+
+```bash
+sudo resolvectl dns enp0s5 1.1.1.1 8.8.8.8
+sudo resolvectl dns enp0s6 1.1.1.1 8.8.8.8
+```
 
 `inventory/bootstrap.ini` подключает пользователя `student` для первоначальной настройки.
-`inventory/prod.ini` подключает пользователя `devops` по ключу `~/.ssh/devops_vm`; парольная
-аутентификация отключается только после установки открытого ключа. Если у ключа есть парольная
-фраза, до запуска добавьте его в SSH-агент командой `ssh-add ~/.ssh/devops_vm`. Пароли и закрытый
-ключ в репозитории не хранятся.
+`inventory/prod.ini` подключает пользователя `devops` по отдельному ключу для этой VM
+`~/.ssh/devops_vm_pr11`; парольная аутентификация отключается только после установки открытого
+ключа. Приватный ключ хранится только на управляющем узле и не добавляется в репозиторий.
+
+Для этой VM публичный ключ `~/.ssh/devops_vm_pr11.pub` должен быть установлен пользователю `student`
+через `ssh-copy-id`; тот же локальный ключ используется bootstrap inventory, чтобы не передавать
+пароль. Этот отдельный локальный ключ создан без парольной фразы для автоматизированных запусков;
+ограничьте к нему доступ и используйте только для лабораторной VM.
 
 Роли:
 
@@ -34,7 +53,7 @@
 ```bash
 ansible-galaxy collection install -r ansible/requirements.yml
 cd ansible
-ansible-playbook -i inventory/bootstrap.ini site.yml --ask-pass --ask-become-pass
+ansible-playbook -i inventory/bootstrap.ini site.yml --ask-become-pass
 ```
 
 Последующие развёртывания выполняются с inventory `prod.ini`, выбранным в `ansible.cfg`:

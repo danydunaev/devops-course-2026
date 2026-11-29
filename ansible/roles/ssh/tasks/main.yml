@@ -19,7 +19,7 @@
   ansible.posix.authorized_key:
     user: devops
     state: present
-    key: "{{ lookup('file', lookup('env', 'HOME') + '/.ssh/devops_vm.pub') }}"
+    key: "{{ lookup('file', lookup('env', 'HOME') + '/.ssh/devops_vm_pr11.pub') }}"
     manage_dir: false
 
 - name: Allow non-interactive automation sudo
